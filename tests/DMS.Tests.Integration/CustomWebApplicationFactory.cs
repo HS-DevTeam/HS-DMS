@@ -52,15 +52,31 @@ public class CustomWebApplicationFactory<TProgram> : WebApplicationFactory<TProg
 
     private void SeedTestData(DmsDbContext dbContext)
     {
+        // Create a test tenant if not exists
+        if (!dbContext.Tenants.Any())
+        {
+            var tenant = new DMS.Domain.Entities.Tenant
+            {
+                Id = Guid.NewGuid(),
+                Name = "Test Tenant",
+                ApiKey = DMS.Application.Services.ApiKeyGenerator.Generate(),
+                Active = true
+            };
+
+            dbContext.Tenants.Add(tenant);
+            dbContext.SaveChanges();
+        }
+
+        // Create test document type if not exists
         if (!dbContext.DocumentTypes.Any())
         {
-            var tenantId = Guid.NewGuid();
+            var tenant = dbContext.Tenants.First();
             var documentType = new DMS.Domain.Entities.DocumentType
             {
                 Id = Guid.NewGuid(),
                 Name = "Test Document Type",
                 MinimumConfidence = 0.8m,
-                TenantId = tenantId
+                TenantId = tenant.Id
             };
 
             dbContext.DocumentTypes.Add(documentType);

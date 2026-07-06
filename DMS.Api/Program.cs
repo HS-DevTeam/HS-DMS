@@ -1,5 +1,6 @@
 using Asp.Versioning;
 using DMS.Api.Configs;
+using DMS.Api.Middleware;
 using DMS.Application.Contracts;
 using DMS.Application.Services;
 using DMS.Infrastructure.Analysis;
@@ -153,6 +154,8 @@ var app = builder.Build();
 //
 // Middleware
 //
+app.UseMiddleware<ApiKeyAuthenticationMiddleware>();
+
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();

@@ -7,6 +7,8 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using DMS.Api;
 using System.IO;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace DMS.Tests.Integration;
 
@@ -24,6 +26,17 @@ public class DocumentValidationIntegrationTests : IClassFixture<CustomWebApplica
     public async Task ValidateEndpoint_Returns_BadRequest_When_FileMissing()
     {
         var client = _factory.CreateClient();
+        
+        // Get the test tenant's API key
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var dbContext = scope.ServiceProvider.GetRequiredService<DMS.Infrastructure.Persistence.DmsDbContext>();
+            var tenant = await dbContext.Tenants.FirstOrDefaultAsync();
+            if (tenant != null)
+            {
+                client.DefaultRequestHeaders.Add("X-API-Key", tenant.ApiKey);
+            }
+        }
 
         var response = await client.PostAsync("/api/documents/validate", new MultipartFormDataContent());
 
@@ -34,6 +47,19 @@ public class DocumentValidationIntegrationTests : IClassFixture<CustomWebApplica
     public async Task ValidateEndpoint_Returns_Ok_For_SamplePdf()
     {
         var client = _factory.CreateClient();
+        
+        // Get the seeded tenant's API key from the database
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var dbContext = scope.ServiceProvider.GetRequiredService<DMS.Infrastructure.Persistence.DmsDbContext>();
+            var tenant = await dbContext.DocumentTypes.FirstOrDefaultAsync();
+            var tenantRecord = await dbContext.Tenants.FirstOrDefaultAsync();
+            
+            if (tenantRecord != null)
+            {
+                client.DefaultRequestHeaders.Add("X-API-Key", tenantRecord.ApiKey);
+            }
+        }
 
         var content = new MultipartFormDataContent();
         var testFilePath = Path.Combine(AppContext.BaseDirectory, "test_sample.png");
@@ -41,8 +67,17 @@ public class DocumentValidationIntegrationTests : IClassFixture<CustomWebApplica
         var fileContent = new ByteArrayContent(fileBytes);
         fileContent.Headers.ContentType = new MediaTypeHeaderValue("image/png");
         content.Add(fileContent, "File", "test_sample.png");
-        content.Add(new StringContent(Guid.NewGuid().ToString()), "TenantId");
-        content.Add(new StringContent(Guid.NewGuid().ToString()), "ExpectedDocumentTypeId");
+        
+        // Get expected document type from database
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var dbContext = scope.ServiceProvider.GetRequiredService<DMS.Infrastructure.Persistence.DmsDbContext>();
+            var documentType = await dbContext.DocumentTypes.FirstOrDefaultAsync();
+            if (documentType != null)
+            {
+                content.Add(new StringContent(documentType.Id.ToString()), "ExpectedDocumentTypeId");
+            }
+        }
 
         var response = await client.PostAsync("/api/documents/validate", content);
 

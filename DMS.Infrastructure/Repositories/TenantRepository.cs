@@ -29,6 +29,17 @@ public sealed class TenantRepository(
                 cancellationToken);
     }
 
+    public async Task<Tenant?> GetByApiKeyAsync(
+        string apiKey,
+        CancellationToken cancellationToken = default)
+    {
+        return await _context.Tenants
+            .AsNoTracking()
+            .FirstOrDefaultAsync(
+                x => x.ApiKey == apiKey,
+                cancellationToken);
+    }
+
     public async Task AddAsync(
         Tenant tenant,
         CancellationToken cancellationToken = default)

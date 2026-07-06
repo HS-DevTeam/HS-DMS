@@ -11,6 +11,10 @@ public interface ITenantRepository
         Guid id,
         CancellationToken cancellationToken = default);
 
+    Task<Tenant?> GetByApiKeyAsync(
+        string apiKey,
+        CancellationToken cancellationToken = default);
+
     Task AddAsync(
         Tenant tenant,
         CancellationToken cancellationToken = default);

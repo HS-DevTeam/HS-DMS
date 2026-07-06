@@ -26,10 +26,18 @@ public sealed class DocumentsController(
         typeof(ValidateDocumentResponse),
         StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> Validate(
         [FromForm] ValidateDocumentRequest request,
         CancellationToken cancellationToken)
     {
+        // Get tenant ID from authenticated user
+        var tenantIdClaim = User.FindFirst("TenantId");
+        if (tenantIdClaim is null || !Guid.TryParse(tenantIdClaim.Value, out var authenticatedTenantId))
+        {
+            return Unauthorized("Invalid API Key");
+        }
+
         if (request.File is null || request.File.Length == 0)
         {
             return BadRequest("File is required.");
@@ -55,7 +63,7 @@ public sealed class DocumentsController(
 
         var validationRequest =
             new DocumentValidationRequest(
-                request.TenantId,
+                authenticatedTenantId,
                 document,
                 request.ExpectedDocumentTypeId);
 

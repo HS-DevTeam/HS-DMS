@@ -21,11 +21,6 @@ public sealed class ValidateDocumentRequest
     public IFormFile File { get; set; } = null!;
 
     /// <summary>
-    /// Tenant que está a submeter o documento.
-    /// </summary>
-    public Guid TenantId { get; set; }
-
-    /// <summary>
     /// Tipo documental esperado.
     /// </summary>
     public Guid ExpectedDocumentTypeId { get; set; }
