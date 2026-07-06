@@ -4,21 +4,14 @@ using DMS.Domain.Documents;
 
 namespace DMS.Application.Services;
 
-public sealed class DocumentProcessingPipeline : IDocumentProcessingPipeline
+public sealed class DocumentProcessingPipeline(
+    IDocumentReader reader,
+    IOcrService ocr,
+    IDocumentAnalyzer analyzer) : IDocumentProcessingPipeline
 {
-    private readonly IDocumentReader _reader;
-    private readonly IOcrService _ocr;
-    private readonly IDocumentAnalyzer _analyzer;
-
-    public DocumentProcessingPipeline(
-        IDocumentReader reader,
-        IOcrService ocr,
-        IDocumentAnalyzer analyzer)
-    {
-        _reader = reader;
-        _ocr = ocr;
-        _analyzer = analyzer;
-    }
+    private readonly IDocumentReader _reader = reader;
+    private readonly IOcrService _ocr = ocr;
+    private readonly IDocumentAnalyzer _analyzer = analyzer;
 
     public async Task<DocAnalysis> ProcessAsync(
         Guid tenantId,

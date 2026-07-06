@@ -4,21 +4,14 @@ using DMS.Domain.Documents;
 
 namespace DMS.Infrastructure.Readers;
 
-public sealed class CompositeDocumentReader : IDocumentReader
+public sealed class CompositeDocumentReader(
+    TextDocumentReader textReader,
+    ExcelDocumentReader excelReader,
+    PdfDocumentReader pdfReader) : IDocumentReader
 {
-    private readonly TextDocumentReader _textReader;
-    private readonly ExcelDocumentReader _excelReader;
-    private readonly PdfDocumentReader _pdfReader;
-
-    public CompositeDocumentReader(
-        TextDocumentReader textReader,
-        ExcelDocumentReader excelReader,
-        PdfDocumentReader pdfReader)
-    {
-        _textReader = textReader;
-        _excelReader = excelReader;
-        _pdfReader = pdfReader;
-    }
+    private readonly TextDocumentReader _textReader = textReader;
+    private readonly ExcelDocumentReader _excelReader = excelReader;
+    private readonly PdfDocumentReader _pdfReader = pdfReader;
 
     public Task<DocumentReaderResult> ReadAsync(
         UploadedDocument document,

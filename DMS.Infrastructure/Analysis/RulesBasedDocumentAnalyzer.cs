@@ -6,15 +6,10 @@ using System.Text;
 
 namespace DMS.Infrastructure.Analysis;
 
-public sealed class RuleBasedDocumentAnalyzer : IDocumentAnalyzer
+public sealed class RuleBasedDocumentAnalyzer(
+    IDocumentTypeRepository documentTypeRepository) : IDocumentAnalyzer
 {
-    private readonly IDocumentTypeRepository _documentTypeRepository;
-
-    public RuleBasedDocumentAnalyzer(
-        IDocumentTypeRepository documentTypeRepository)
-    {
-        _documentTypeRepository = documentTypeRepository;
-    }
+    private readonly IDocumentTypeRepository _documentTypeRepository = documentTypeRepository;
 
     public async Task<DocAnalysis> AnalyzeAsync(
         Guid tenantId,

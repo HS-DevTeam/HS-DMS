@@ -11,15 +11,10 @@ namespace DMS.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/documents")]
-public sealed class DocumentsController : ControllerBase
+public sealed class DocumentsController(
+    IDocumentValidationService service) : ControllerBase
 {
-    private readonly IDocumentValidationService _service;
-
-    public DocumentsController(
-        IDocumentValidationService service)
-    {
-        _service = service;
-    }
+    private readonly IDocumentValidationService _service = service;
 
     /// <summary>
     /// Valida um documento submetido pelo utilizador.

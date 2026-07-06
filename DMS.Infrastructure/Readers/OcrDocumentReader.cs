@@ -4,14 +4,9 @@ using DMS.Domain.Documents;
 
 namespace DMS.Infrastructure.Readers;
 
-public sealed class OcrDocumentReader : IDocumentReader
+public sealed class OcrDocumentReader(IOcrService ocr) : IDocumentReader
 {
-    private readonly IOcrService _ocr;
-
-    public OcrDocumentReader(IOcrService ocr)
-    {
-        _ocr = ocr;
-    }
+    private readonly IOcrService _ocr = ocr;
 
     public async Task<DocumentReaderResult> ReadAsync(
         UploadedDocument document,

@@ -5,16 +5,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace DMS.Infrastructure.Repositories;
 
-public sealed class DocumentTypeRepository
-    : IDocumentTypeRepository
+public sealed class DocumentTypeRepository(
+    DmsDbContext context)
+        : IDocumentTypeRepository
 {
-    private readonly DmsDbContext _context;
-
-    public DocumentTypeRepository(
-        DmsDbContext context)
-    {
-        _context = context;
-    }
+    private readonly DmsDbContext _context = context;
 
     public async Task<IReadOnlyCollection<DocumentType>>
         GetAvailableTypesAsync(
@@ -47,6 +42,7 @@ public sealed class DocumentTypeRepository
             .FirstOrDefaultAsync(
                 x => x.Id == id,
                 cancellationToken);
+            
     }
 
     public async Task AddAsync(

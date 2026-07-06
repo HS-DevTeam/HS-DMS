@@ -1,4 +1,8 @@
 <Solution>
+  <Folder Name="/tests/">
+    <Project Path="tests/DMS.Tests.Integration/DMS.Tests.Integration.csproj" />
+    <Project Path="tests/DMS.Tests.Unit/DMS.Tests.Unit.csproj" />
+  </Folder>
   <Project Path="DMS.Api/DMS.Api.csproj" />
   <Project Path="DMS.Application/DMS.Application.csproj" />
   <Project Path="DMS.Domain/DMS.Domain.csproj" />

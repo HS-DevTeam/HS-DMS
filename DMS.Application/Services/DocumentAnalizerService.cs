@@ -4,15 +4,10 @@ using DMS.Domain.Documents;
 
 namespace DMS.Application.Services;
 
-public sealed class DocumentAnalyzerService : IDocumentAnalyzer
+public sealed class DocumentAnalyzerService(
+    IDocumentTypeRepository documentTypeRepository) : IDocumentAnalyzer
 {
-    private readonly IDocumentTypeRepository _documentTypeRepository;
-
-    public DocumentAnalyzerService(
-        IDocumentTypeRepository documentTypeRepository)
-    {
-        _documentTypeRepository = documentTypeRepository;
-    }
+    private readonly IDocumentTypeRepository _documentTypeRepository = documentTypeRepository;
 
     public async Task<DocAnalysis> AnalyzeAsync(
         Guid tenantId,

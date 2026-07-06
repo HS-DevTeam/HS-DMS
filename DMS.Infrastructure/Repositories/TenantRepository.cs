@@ -1,75 +1,73 @@
 using DMS.Application.Contracts;
 using DMS.Domain.Entities;
+using DMS.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 
 namespace DMS.Infrastructure.Repositories;
 
-public sealed class TenantRepository : ITenantRepository
+public sealed class TenantRepository(
+    DmsDbContext context) : ITenantRepository
 {
-    private static readonly List<Tenant> _tenants =
-    [
-        new()
-        {
-            Id = Guid.Parse("11111111-1111-1111-1111-111111111111"),
-            Name = "Default Tenant",
-            Active = true
-        }
-    ];
+    private readonly DmsDbContext _context = context;
 
-    public Task<IReadOnlyCollection<Tenant>> GetAllAsync(
+    public async Task<IReadOnlyCollection<Tenant>> GetAllAsync(
         CancellationToken cancellationToken = default)
     {
-        return Task.FromResult<IReadOnlyCollection<Tenant>>(
-            _tenants.AsReadOnly());
+        return await _context.Tenants
+            .AsNoTracking()
+            .ToListAsync(cancellationToken);
     }
 
-    public Task<Tenant?> GetByIdAsync(
+    public async Task<Tenant?> GetByIdAsync(
         Guid id,
         CancellationToken cancellationToken = default)
     {
-        return Task.FromResult(
-            _tenants.FirstOrDefault(x => x.Id == id));
+        return await _context.Tenants
+            .AsNoTracking()
+            .FirstOrDefaultAsync(
+                x => x.Id == id,
+                cancellationToken);
     }
 
-    public Task AddAsync(
+    public async Task AddAsync(
         Tenant tenant,
         CancellationToken cancellationToken = default)
     {
-        _tenants.Add(tenant);
+        await _context.Tenants.AddAsync(
+            tenant,
+            cancellationToken);
 
-        return Task.CompletedTask;
+        await _context.SaveChangesAsync(
+            cancellationToken);
     }
 
-    public Task UpdateAsync(
+    public async Task UpdateAsync(
         Tenant tenant,
         CancellationToken cancellationToken = default)
     {
-        var existing =
-            _tenants.FirstOrDefault(x => x.Id == tenant.Id);
+        _context.Tenants.Update(tenant);
 
-        if (existing is null)
-        {
-            throw new InvalidOperationException(
-                "Tenant not found.");
-        }
-
-        existing.Name = tenant.Name;
-        existing.Active = tenant.Active;
-
-        return Task.CompletedTask;
+        await _context.SaveChangesAsync(
+            cancellationToken);
     }
 
-    public Task DeleteAsync(
+    public async Task DeleteAsync(
         Guid id,
         CancellationToken cancellationToken = default)
     {
-        var tenant =
-            _tenants.FirstOrDefault(x => x.Id == id);
+        var tenant = await _context.Tenants
+            .FirstOrDefaultAsync(
+                x => x.Id == id,
+                cancellationToken);
 
-        if (tenant is not null)
+        if (tenant is null)
         {
-            _tenants.Remove(tenant);
+            return;
         }
 
-        return Task.CompletedTask;
+        _context.Tenants.Remove(tenant);
+
+        await _context.SaveChangesAsync(
+            cancellationToken);
     }
 }

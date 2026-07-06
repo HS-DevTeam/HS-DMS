@@ -7,15 +7,10 @@ namespace DMS.Api.Controllers;
 
 [ApiController]
 [Route("api/tenants")]
-public sealed class TenantsController : ControllerBase
+public sealed class TenantsController(
+    ITenantRepository repository) : ControllerBase
 {
-    private readonly ITenantRepository _repository;
-
-    public TenantsController(
-        ITenantRepository repository)
-    {
-        _repository = repository;
-    }
+    private readonly ITenantRepository _repository = repository;
 
     [HttpGet]
     public async Task<IActionResult> GetAll(

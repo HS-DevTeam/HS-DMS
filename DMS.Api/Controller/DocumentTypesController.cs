@@ -8,15 +8,10 @@ namespace DMS.Api.Controllers;
 
 [ApiController]
 [Route("api/document-types")]
-public sealed class DocumentTypesController : ControllerBase
+public sealed class DocumentTypesController(
+    IDocumentTypeRepository repository) : ControllerBase
 {
-    private readonly IDocumentTypeRepository _repository;
-
-    public DocumentTypesController(
-        IDocumentTypeRepository repository)
-    {
-        _repository = repository;
-    }
+    private readonly IDocumentTypeRepository _repository = repository;
 
     [HttpGet]
     public async Task<IActionResult> GetAll(
