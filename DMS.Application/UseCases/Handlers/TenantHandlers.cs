@@ -1,6 +1,7 @@
 using DMS.Application.Contracts;
 using DMS.Application.Exceptions;
 using DMS.Application.Rules;
+using DMS.Application.Services;
 using DMS.Application.UseCases.Commands.TenantCommands;
 using DMS.Domain.Entities;
 
@@ -22,6 +23,7 @@ public sealed class CreateTenantHandler(
         {
             Id = Guid.NewGuid(),
             Name = command.Name,
+            ApiKey = ApiKeyGenerator.Generate(),
             Active = true
         };
 

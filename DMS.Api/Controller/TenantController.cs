@@ -55,6 +55,7 @@ public sealed class TenantsController(
         {
             Id = Guid.NewGuid(),
             Name = request.Name,
+            ApiKey = DMS.Application.Services.ApiKeyGenerator.Generate(),
             Active = true
         };
 
@@ -62,10 +63,18 @@ public sealed class TenantsController(
             tenant,
             cancellationToken);
 
+        var response = new CreateTenantResponse
+        {
+            Id = tenant.Id,
+            Name = tenant.Name,
+            ApiKey = tenant.ApiKey,
+            Active = tenant.Active
+        };
+
         return CreatedAtAction(
             nameof(GetById),
             new { id = tenant.Id },
-            tenant);
+            response);
     }
 
     [HttpPut("{id:guid}")]
