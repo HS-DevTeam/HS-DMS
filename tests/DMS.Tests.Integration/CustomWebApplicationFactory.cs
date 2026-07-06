@@ -9,7 +9,7 @@ namespace DMS.Tests.Integration;
 
 public class CustomWebApplicationFactory<TProgram> : WebApplicationFactory<TProgram> where TProgram : class
 {
-    private static readonly string _testDbPath = Path.Combine(
+    private readonly string _testDbPath = Path.Combine(
         Path.GetTempPath(),
         $"test_{Guid.NewGuid()}.db");
 

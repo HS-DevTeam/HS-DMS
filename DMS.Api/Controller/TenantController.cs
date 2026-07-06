@@ -16,11 +16,23 @@ public sealed class TenantsController(
     public async Task<IActionResult> GetAll(
         CancellationToken cancellationToken)
     {
-        var tenants =
-            await _repository.GetAllAsync(
+        var tenantIdClaim = User.FindFirst("TenantId");
+        if (tenantIdClaim is null || !Guid.TryParse(tenantIdClaim.Value, out var authenticatedTenantId))
+        {
+            return Unauthorized("Invalid API Key");
+        }
+
+        var tenant =
+            await _repository.GetByIdAsync(
+                authenticatedTenantId,
                 cancellationToken);
 
-        return Ok(tenants);
+        if (tenant is null)
+        {
+            return Ok(Array.Empty<Tenant>());
+        }
+
+        return Ok(new[] { tenant });
     }
 
     [HttpGet("{id:guid}")]
@@ -28,6 +40,17 @@ public sealed class TenantsController(
         Guid id,
         CancellationToken cancellationToken)
     {
+        var tenantIdClaim = User.FindFirst("TenantId");
+        if (tenantIdClaim is null || !Guid.TryParse(tenantIdClaim.Value, out var authenticatedTenantId))
+        {
+            return Unauthorized("Invalid API Key");
+        }
+
+        if (id != authenticatedTenantId)
+        {
+            return NotFound();
+        }
+
         var tenant =
             await _repository.GetByIdAsync(
                 id,
@@ -83,6 +106,17 @@ public sealed class TenantsController(
         [FromBody] UpdateTenantRequest request,
         CancellationToken cancellationToken)
     {
+        var tenantIdClaim = User.FindFirst("TenantId");
+        if (tenantIdClaim is null || !Guid.TryParse(tenantIdClaim.Value, out var authenticatedTenantId))
+        {
+            return Unauthorized("Invalid API Key");
+        }
+
+        if (id != authenticatedTenantId)
+        {
+            return NotFound();
+        }
+
         var tenant =
             await _repository.GetByIdAsync(
                 id,
@@ -108,6 +142,17 @@ public sealed class TenantsController(
         Guid id,
         CancellationToken cancellationToken)
     {
+        var tenantIdClaim = User.FindFirst("TenantId");
+        if (tenantIdClaim is null || !Guid.TryParse(tenantIdClaim.Value, out var authenticatedTenantId))
+        {
+            return Unauthorized("Invalid API Key");
+        }
+
+        if (id != authenticatedTenantId)
+        {
+            return NotFound();
+        }
+
         var tenant =
             await _repository.GetByIdAsync(
                 id,

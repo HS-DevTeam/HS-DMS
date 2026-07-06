@@ -237,13 +237,21 @@ response = requests.get(
 
 ### Endpoints Protegidos
 
-| Método | Endpoint                  | Autenticação |
-| ------ | ------------------------- | ------------ |
-| POST   | `/api/documents/validate` | ✅ Requerido |
-| GET    | `/api/tenants`            | ❌ Não       |
-| POST   | `/api/tenants`            | ❌ Não       |
-| PUT    | `/api/tenants/{id}`       | ❌ Não       |
-| DELETE | `/api/tenants/{id}`       | ❌ Não       |
+Todos os endpoints da API (exceto a criação pública de tenants, endpoints do Swagger e Health checks) exigem um header `X-API-Key` válido para isolamento de dados.
+
+| Método | Endpoint                   | Autenticação     | Escopo / Isolamento                           |
+| ------ | -------------------------- | ---------------- | --------------------------------------------- |
+| POST   | `/api/tenants`             | ❌ Não (Público) | Criação pública, gera a API Key               |
+| GET    | `/api/tenants`             | ✅ Requerido     | Retorna apenas o próprio tenant autenticado   |
+| GET    | `/api/tenants/{id}`        | ✅ Requerido     | Apenas para o próprio tenant autenticado      |
+| PUT    | `/api/tenants/{id}`        | ✅ Requerido     | Apenas para o próprio tenant autenticado      |
+| DELETE | `/api/tenants/{id}`        | ✅ Requerido     | Apenas para o próprio tenant autenticado      |
+| POST   | `/api/documents/validate`  | ✅ Requerido     | Valida contra as regras do tenant autenticado |
+| GET    | `/api/document-types`      | ✅ Requerido     | Tipos globais e específicos do tenant         |
+| GET    | `/api/document-types/{id}` | ✅ Requerido     | Apenas se for global ou do tenant autenticado |
+| POST   | `/api/document-types`      | ✅ Requerido     | Associa ao tenant autenticado                 |
+| PUT    | `/api/document-types/{id}` | ✅ Requerido     | Apenas se for do tenant autenticado           |
+| DELETE | `/api/document-types/{id}` | ✅ Requerido     | Apenas se for do tenant autenticado           |
 
 ## 📁 Estrutura do Projeto
 
@@ -480,9 +488,7 @@ Este projeto está licenciado sob a MIT License - veja o arquivo LICENSE para de
 
 ## 📞 Suporte
 
-Para suporte, abra uma issue no repositório GitHub ou entre em contato com o time de desenvolvimento.
-
----
+## Para suporte, abra uma issue no repositório GitHub ou entre em contato com o time de desenvolvimento.
 
 **Versão:** 1.0.0  
 **Status:** Production Ready  

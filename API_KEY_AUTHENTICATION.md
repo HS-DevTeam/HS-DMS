@@ -119,14 +119,25 @@ console.log(result);
 
 ## 🛠️ Endpoints Protegidos por API Key
 
-| Método | Endpoint | Descrição | Requer API Key |
-|--------|----------|-----------|---|
-| POST | `/api/documents/validate` | Validar documento | ✅ Sim |
-| GET | `/api/tenants` | Listar tenants | ❌ Não |
-| POST | `/api/tenants` | Criar tenant | ❌ Não |
-| GET | `/api/tenants/{id}` | Obter tenant | ❌ Não |
-| PUT | `/api/tenants/{id}` | Atualizar tenant | ❌ Não |
-| DELETE | `/api/tenants/{id}` | Deletar tenant | ❌ Não |
+Todos os endpoints da API (exceto a criação pública de tenants, endpoints do Swagger e Health checks) exigem um header `X-API-Key` válido. A API key fornece isolamento de dados: as requisições autenticadas só podem interagir com recursos pertencentes ao próprio tenant.
+
+| Método | Endpoint | Descrição | Requer API Key | Escopo / Isolamento |
+|---|---|---|---|---|
+| POST | `/api/tenants` | Criar tenant | ❌ Não (Público) | Criação pública, gera a API Key |
+| GET | `/api/tenants` | Obter detalhes do tenant | ✅ Sim | Retorna apenas o próprio tenant autenticado |
+| GET | `/api/tenants/{id}` | Obter tenant por ID | ✅ Sim | Só permite obter o ID do próprio tenant autenticado |
+| PUT | `/api/tenants/{id}` | Atualizar tenant | ✅ Sim | Só permite atualizar o próprio tenant autenticado |
+| DELETE | `/api/tenants/{id}` | Deletar tenant | ✅ Sim | Só permite apagar o próprio tenant autenticado |
+| POST | `/api/documents/validate` | Validar documento | ✅ Sim | Valida contra as regras do tenant autenticado |
+| GET | `/api/document-types` | Listar tipos documentais | ✅ Sim | Retorna tipos globais e os específicos do tenant |
+| GET | `/api/document-types/{id}` | Obter tipo documental | ✅ Sim | Apenas se for global ou do tenant autenticado |
+| POST | `/api/document-types` | Criar tipo documental | ✅ Sim | Associa automaticamente ao tenant autenticado |
+| PUT | `/api/document-types/{id}` | Atualizar tipo documental | ✅ Sim | Apenas se for de propriedade do tenant autenticado |
+| DELETE | `/api/document-types/{id}` | Deletar tipo documental | ✅ Sim | Apenas se for de propriedade do tenant autenticado |
+| POST | `/api/document-types/{id}/keywords` | Adicionar palavra-chave | ✅ Sim | Apenas se o tipo for de propriedade do tenant |
+| PUT | `/api/document-types/{documentTypeId}/keywords/{keywordId}` | Atualizar palavra-chave | ✅ Sim | Apenas se o tipo for de propriedade do tenant |
+| DELETE | `/api/document-types/{documentTypeId}/keywords/{keywordId}` | Remover palavra-chave | ✅ Sim | Apenas se o tipo for de propriedade do tenant |
+| GET | `/api/document-types/{id}/keywords` | Listar palavras-chave | ✅ Sim | Apenas se for global ou do tenant autenticado |
 
 *Swagger e health endpoints não requerem autenticação*
 

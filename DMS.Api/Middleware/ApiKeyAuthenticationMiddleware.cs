@@ -15,9 +15,11 @@ public sealed class ApiKeyAuthenticationMiddleware
 
     public async Task InvokeAsync(HttpContext context, IServiceProvider serviceProvider)
     {
-        // Skip validation for swagger and health endpoints
+        // Skip validation for swagger, health, and POST /api/tenants (creating a tenant)
         if (context.Request.Path.StartsWithSegments("/swagger", StringComparison.OrdinalIgnoreCase) ||
-            context.Request.Path.StartsWithSegments("/health", StringComparison.OrdinalIgnoreCase))
+            context.Request.Path.StartsWithSegments("/health", StringComparison.OrdinalIgnoreCase) ||
+            (context.Request.Path.StartsWithSegments("/api/tenants", StringComparison.OrdinalIgnoreCase) &&
+             string.Equals(context.Request.Method, "POST", StringComparison.OrdinalIgnoreCase)))
         {
             await _next(context);
             return;
