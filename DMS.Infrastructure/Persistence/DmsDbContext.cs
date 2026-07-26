@@ -12,6 +12,10 @@ public sealed class DmsDbContext(
 
     public DbSet<DocumentKeyword> DocumentKeywords => Set<DocumentKeyword>();
 
+    public DbSet<StoredDocument> Documents => Set<StoredDocument>();
+
+    public DbSet<TenantStorageConfig> TenantStorageConfigs => Set<TenantStorageConfig>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         builder.ApplyConfigurationsFromAssembly(

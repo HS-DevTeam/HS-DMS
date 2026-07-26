@@ -1,6 +1,11 @@
 using DMS.Api.Contracts;
 using DMS.Api.DTOs;
 using DMS.Application.Contracts;
+using DMS.Application.Exceptions;
+using DMS.Application.UseCases.Commands.DocumentTypeCommands;
+using DMS.Application.UseCases.Handlers.DocumentTypeHandlers;
+using DMS.Application.UseCases.Commands.KeywordCommands;
+using DMS.Application.UseCases.Handlers.KeywordHandlers;
 using DMS.Domain.Entities;
 using Microsoft.AspNetCore.Mvc;
 
@@ -9,24 +14,46 @@ namespace DMS.Api.Controllers;
 [ApiController]
 [Route("api/document-types")]
 public sealed class DocumentTypesController(
-    IDocumentTypeRepository repository) : ControllerBase
+    CreateDocumentTypeHandler createHandler,
+    UpdateDocumentTypeHandler updateHandler,
+    DeleteDocumentTypeHandler deleteHandler,
+    GetDocumentTypeHandler getHandler,
+    ListDocumentTypesHandler listHandler,
+    AddKeywordHandler addKeywordHandler,
+    UpdateKeywordHandler updateKeywordHandler,
+    RemoveKeywordHandler removeKeywordHandler,
+    GetKeywordsHandler getKeywordsHandler) : ControllerBase
 {
-    private readonly IDocumentTypeRepository _repository = repository;
+    private readonly CreateDocumentTypeHandler _createHandler = createHandler;
+    private readonly UpdateDocumentTypeHandler _updateHandler = updateHandler;
+    private readonly DeleteDocumentTypeHandler _deleteHandler = deleteHandler;
+    private readonly GetDocumentTypeHandler _getHandler = getHandler;
+    private readonly ListDocumentTypesHandler _listHandler = listHandler;
+    private readonly AddKeywordHandler _addKeywordHandler = addKeywordHandler;
+    private readonly UpdateKeywordHandler _updateKeywordHandler = updateKeywordHandler;
+    private readonly RemoveKeywordHandler _removeKeywordHandler = removeKeywordHandler;
+    private readonly GetKeywordsHandler _getKeywordsHandler = getKeywordsHandler;
+
+    private Guid GetAuthenticatedTenantId()
+    {
+        var tenantIdClaim = User.FindFirst("TenantId");
+        if (tenantIdClaim is null || !Guid.TryParse(tenantIdClaim.Value, out var authenticatedTenantId))
+        {
+            throw new UnauthorizedAccessException("Invalid API Key");
+        }
+        return authenticatedTenantId;
+    }
 
     [HttpGet]
     public async Task<IActionResult> GetAll(
         CancellationToken cancellationToken)
     {
-        var tenantIdClaim = User.FindFirst("TenantId");
-        if (tenantIdClaim is null || !Guid.TryParse(tenantIdClaim.Value, out var authenticatedTenantId))
-        {
-            return Unauthorized("Invalid API Key");
-        }
+        var authenticatedTenantId = GetAuthenticatedTenantId();
 
-        var result =
-            await _repository.GetAvailableTypesAsync(
-                authenticatedTenantId,
-                cancellationToken);
+        var query = new ListDocumentTypesQuery(authenticatedTenantId);
+        var result = await _listHandler.HandleAsync(
+            query,
+            cancellationToken);
 
         return Ok(result);
     }
@@ -36,18 +63,14 @@ public sealed class DocumentTypesController(
         Guid id,
         CancellationToken cancellationToken)
     {
-        var tenantIdClaim = User.FindFirst("TenantId");
-        if (tenantIdClaim is null || !Guid.TryParse(tenantIdClaim.Value, out var authenticatedTenantId))
-        {
-            return Unauthorized("Invalid API Key");
-        }
+        var authenticatedTenantId = GetAuthenticatedTenantId();
 
-        var documentType =
-            await _repository.GetByIdAsync(
-                id,
-                cancellationToken);
+        var query = new GetDocumentTypeQuery(id);
+        var documentType = await _getHandler.HandleAsync(
+            query,
+            cancellationToken);
 
-        if (documentType is null || (documentType.TenantId is not null && documentType.TenantId != authenticatedTenantId))
+        if (documentType.TenantId is not null && documentType.TenantId != authenticatedTenantId)
         {
             return NotFound();
         }
@@ -60,32 +83,21 @@ public sealed class DocumentTypesController(
         [FromBody] CreateDocumentTypeRequest request,
         CancellationToken cancellationToken)
     {
-        var tenantIdClaim = User.FindFirst("TenantId");
-        if (tenantIdClaim is null || !Guid.TryParse(tenantIdClaim.Value, out var authenticatedTenantId))
-        {
-            return Unauthorized("Invalid API Key");
-        }
+        var authenticatedTenantId = GetAuthenticatedTenantId();
 
-        if (string.IsNullOrWhiteSpace(request.Name))
-        {
-            return BadRequest("Name is required.");
-        }
+        var command = new CreateDocumentTypeCommand(
+            authenticatedTenantId,
+            request.Name,
+            request.MinimumConfidence);
 
-        var documentType = new DocumentType
-        {
-            Id = Guid.NewGuid(),
-            TenantId = authenticatedTenantId,
-            Name = request.Name
-        };
-
-        await _repository.AddAsync(
-            documentType,
+        var id = await _createHandler.HandleAsync(
+            command,
             cancellationToken);
 
         return CreatedAtAction(
             nameof(GetById),
-            new { id = documentType.Id },
-            documentType);
+            new { id },
+            new { id, request.Name, request.MinimumConfidence });
     }
 
     [HttpPut("{id:guid}")]
@@ -94,34 +106,27 @@ public sealed class DocumentTypesController(
         [FromBody] UpdateDocumentTypeRequest request,
         CancellationToken cancellationToken)
     {
-        var tenantIdClaim = User.FindFirst("TenantId");
-        if (tenantIdClaim is null || !Guid.TryParse(tenantIdClaim.Value, out var authenticatedTenantId))
-        {
-            return Unauthorized("Invalid API Key");
-        }
+        var authenticatedTenantId = GetAuthenticatedTenantId();
 
-        var documentType =
-            await _repository.GetByIdAsync(
-                id,
-                cancellationToken);
+        var existing = await _getHandler.HandleAsync(
+            new GetDocumentTypeQuery(id),
+            cancellationToken);
 
-        if (documentType is null || documentType.TenantId != authenticatedTenantId)
+        if (existing.TenantId != authenticatedTenantId)
         {
             return NotFound();
         }
 
-        if (string.IsNullOrWhiteSpace(request.Name))
-        {
-            return BadRequest("Name is required.");
-        }
+        var command = new UpdateDocumentTypeCommand(
+            id,
+            request.Name,
+            request.MinimumConfidence);
 
-        documentType.Name = request.Name;
-
-        await _repository.UpdateAsync(
-            documentType,
+        await _updateHandler.HandleAsync(
+            command,
             cancellationToken);
 
-        return Ok(documentType);
+        return Ok(new { id, request.Name, request.MinimumConfidence });
     }
 
     [HttpDelete("{id:guid}")]
@@ -129,24 +134,19 @@ public sealed class DocumentTypesController(
         Guid id,
         CancellationToken cancellationToken)
     {
-        var tenantIdClaim = User.FindFirst("TenantId");
-        if (tenantIdClaim is null || !Guid.TryParse(tenantIdClaim.Value, out var authenticatedTenantId))
-        {
-            return Unauthorized("Invalid API Key");
-        }
+        var authenticatedTenantId = GetAuthenticatedTenantId();
 
-        var documentType =
-            await _repository.GetByIdAsync(
-                id,
-                cancellationToken);
+        var existing = await _getHandler.HandleAsync(
+            new GetDocumentTypeQuery(id),
+            cancellationToken);
 
-        if (documentType is null || documentType.TenantId != authenticatedTenantId)
+        if (existing.TenantId != authenticatedTenantId)
         {
             return NotFound();
         }
 
-        await _repository.DeleteAsync(
-            id,
+        await _deleteHandler.HandleAsync(
+            new DeleteDocumentTypeCommand(id),
             cancellationToken);
 
         return NoContent();
@@ -158,40 +158,26 @@ public sealed class DocumentTypesController(
         [FromBody] CreateDocumentKeywordRequest request,
         CancellationToken cancellationToken)
     {
-        var tenantIdClaim = User.FindFirst("TenantId");
-        if (tenantIdClaim is null || !Guid.TryParse(tenantIdClaim.Value, out var authenticatedTenantId))
-        {
-            return Unauthorized("Invalid API Key");
-        }
+        var authenticatedTenantId = GetAuthenticatedTenantId();
 
-        if (string.IsNullOrWhiteSpace(request.Value))
-        {
-            return BadRequest("Keyword value is required.");
-        }
+        var existing = await _getHandler.HandleAsync(
+            new GetDocumentTypeQuery(id),
+            cancellationToken);
 
-        var documentType =
-            await _repository.GetByIdAsync(
-                id,
-                cancellationToken);
-
-        if (documentType is null || documentType.TenantId != authenticatedTenantId)
+        if (existing.TenantId != authenticatedTenantId)
         {
             return NotFound();
         }
 
-        var keyword = new DocumentKeyword
-        {
-            Id = Guid.NewGuid(),
-            DocumentTypeId = id,
-            Value = request.Value
-        };
-
-        await _repository.AddKeywordAsync(
+        var command = new DMS.Application.UseCases.Commands.KeywordCommands.AddKeywordCommand(
             id,
-            keyword,
+            request.Value);
+
+        var keywordId = await _addKeywordHandler.HandleAsync(
+            command,
             cancellationToken);
 
-        return Ok(keyword);
+        return Ok(new { id = keywordId, request.Value });
     }
 
     [HttpDelete("{documentTypeId:guid}/keywords/{keywordId:guid}")]
@@ -200,25 +186,21 @@ public sealed class DocumentTypesController(
         Guid keywordId,
         CancellationToken cancellationToken)
     {
-        var tenantIdClaim = User.FindFirst("TenantId");
-        if (tenantIdClaim is null || !Guid.TryParse(tenantIdClaim.Value, out var authenticatedTenantId))
-        {
-            return Unauthorized("Invalid API Key");
-        }
+        var authenticatedTenantId = GetAuthenticatedTenantId();
 
-        var documentType =
-            await _repository.GetByIdAsync(
-                documentTypeId,
-                cancellationToken);
+        var existing = await _getHandler.HandleAsync(
+            new GetDocumentTypeQuery(documentTypeId),
+            cancellationToken);
 
-        if (documentType is null || documentType.TenantId != authenticatedTenantId)
+        if (existing.TenantId != authenticatedTenantId)
         {
             return NotFound();
         }
 
-        await _repository.RemoveKeywordAsync(
-            documentTypeId,
-            keywordId,
+        await _removeKeywordHandler.HandleAsync(
+            new DMS.Application.UseCases.Commands.KeywordCommands.RemoveKeywordCommand(
+                documentTypeId,
+                keywordId),
             cancellationToken);
 
         return NoContent();
@@ -231,44 +213,25 @@ public sealed class DocumentTypesController(
         [FromBody] UpdateDocumentKeywordRequest request,
         CancellationToken cancellationToken)
     {
-        var tenantIdClaim = User.FindFirst("TenantId");
-        if (tenantIdClaim is null || !Guid.TryParse(tenantIdClaim.Value, out var authenticatedTenantId))
-        {
-            return Unauthorized("Invalid API Key");
-        }
+        var authenticatedTenantId = GetAuthenticatedTenantId();
 
-        if (string.IsNullOrWhiteSpace(request.Value))
-        {
-            return BadRequest("Keyword value is required.");
-        }
-
-        var documentType =
-            await _repository.GetByIdAsync(
-                documentTypeId,
-                cancellationToken);
-
-        if (documentType is null || documentType.TenantId != authenticatedTenantId)
-        {
-            return NotFound();
-        }
-
-        var keyword =
-            documentType.Keywords.FirstOrDefault(
-                x => x.Id == keywordId);
-
-        if (keyword is null)
-        {
-            return NotFound();
-        }
-
-        keyword.Value = request.Value;
-
-        await _repository.UpdateKeywordAsync(
-            documentTypeId,
-            keyword,
+        var existing = await _getHandler.HandleAsync(
+            new GetDocumentTypeQuery(documentTypeId),
             cancellationToken);
 
-        return Ok(keyword);
+        if (existing.TenantId != authenticatedTenantId)
+        {
+            return NotFound();
+        }
+
+        await _updateKeywordHandler.HandleAsync(
+            new DMS.Application.UseCases.Commands.KeywordCommands.UpdateKeywordCommand(
+                documentTypeId,
+                keywordId,
+                request.Value),
+            cancellationToken);
+
+        return Ok(new { id = keywordId, request.Value });
     }
 
     [HttpGet("{id:guid}/keywords")]
@@ -276,22 +239,21 @@ public sealed class DocumentTypesController(
         Guid id,
         CancellationToken cancellationToken)
     {
-        var tenantIdClaim = User.FindFirst("TenantId");
-        if (tenantIdClaim is null || !Guid.TryParse(tenantIdClaim.Value, out var authenticatedTenantId))
-        {
-            return Unauthorized("Invalid API Key");
-        }
+        var authenticatedTenantId = GetAuthenticatedTenantId();
 
-        var documentType =
-            await _repository.GetByIdAsync(
-                id,
-                cancellationToken);
+        var existing = await _getHandler.HandleAsync(
+            new GetDocumentTypeQuery(id),
+            cancellationToken);
 
-        if (documentType is null || (documentType.TenantId is not null && documentType.TenantId != authenticatedTenantId))
+        if (existing.TenantId is not null && existing.TenantId != authenticatedTenantId)
         {
             return NotFound();
         }
 
-        return Ok(documentType.Keywords);
+        var keywords = await _getKeywordsHandler.HandleAsync(
+            new DMS.Application.UseCases.Commands.KeywordCommands.GetKeywordsQuery(id),
+            cancellationToken);
+
+        return Ok(keywords);
     }
 }

@@ -23,5 +23,5 @@ public sealed class ValidateDocumentRequest
     /// <summary>
     /// Tipo documental esperado.
     /// </summary>
-    public Guid ExpectedDocumentTypeId { get; set; }
+    public Guid? ExpectedDocumentTypeId { get; set; }
 }

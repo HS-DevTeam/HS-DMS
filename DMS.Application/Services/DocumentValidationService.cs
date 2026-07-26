@@ -6,40 +6,59 @@ using DMS.Domain.Validation;
 namespace DMS.Application.Services;
 
 public sealed class DocumentValidationService(
-    IDocumentReader reader,
-    IDocumentAnalyzer analyzer)
+    IDocumentProcessingPipeline pipeline,
+    IDocumentTypeRepository documentTypeRepository)
     : IDocumentValidationService
 {
-    private readonly IDocumentReader _reader = reader;
-    private readonly IDocumentAnalyzer _analyzer = analyzer;
+    private readonly IDocumentProcessingPipeline _pipeline = pipeline;
+    private readonly IDocumentTypeRepository _documentTypeRepository = documentTypeRepository;
+
+    private const decimal DefaultMinimumConfidence = 0.7m;
 
     public async Task<ValidationResult> ValidateAsync(
         DocumentValidationRequest request,
         CancellationToken cancellationToken = default)
     {
-        var content = await _reader.ReadAsync(
-            request.Document,
-            cancellationToken);
-
-        var analysis = await _analyzer.AnalyzeAsync(
+        var analysis = await _pipeline.ProcessAsync(
             request.TenantId,
-            content,
+            request.Document,
             cancellationToken);
 
         var isSameType =
             analysis.DocumentTypeId ==
             request.ExpectedDocumentTypeId;
 
+        var minimumConfidence = DefaultMinimumConfidence;
+
+        if (request.ExpectedDocumentTypeId.HasValue)
+        {
+            var documentType = await _documentTypeRepository
+                .GetByIdAsync(
+                    request.ExpectedDocumentTypeId.Value,
+                    cancellationToken);
+
+            if (documentType is not null)
+            {
+                minimumConfidence = documentType.MinimumConfidence;
+            }
+        }
+
         var accepted =
             isSameType &&
-            analysis.Confidence >= 0.85m;
+            analysis.Confidence >= minimumConfidence;
 
-        var reasons = accepted
-            ? Array.Empty<string>()
-            : new[]
-            {
-                "O documento não corresponde ao tipo esperado."
-            };
+        var reasons = new List<string>();
+
+        if (!isSameType)
+        {
+            reasons.Add("O documento não corresponde ao tipo esperado.");
+        }
+        else if (analysis.Confidence < minimumConfidence)
+        {
+            reasons.Add(
+                $"Confiança insuficiente ({analysis.Confidence:P0}). " +
+                $"Mínimo requerido: {minimumConfidence:P0}.");
+        }
 
         return new ValidationResult(
             request.ExpectedDocumentTypeId,

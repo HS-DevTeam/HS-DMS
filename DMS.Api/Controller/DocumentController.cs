@@ -2,19 +2,133 @@ using DMS.Api.Contracts;
 using DMS.Application.Contracts;
 using DMS.Application.Request;
 using DMS.Domain.Documents;
+using DMS.Domain.Entities;
 using Microsoft.AspNetCore.Mvc;
 
 namespace DMS.Api.Controllers;
 
 /// <summary>
-/// Operações de validação documental.
+/// Operações de validação e gestão documental.
 /// </summary>
 [ApiController]
 [Route("api/documents")]
 public sealed class DocumentsController(
-    IDocumentValidationService service) : ControllerBase
+    IDocumentValidationService validationService,
+    ITenantStorageFactory storageFactory,
+    IDocumentRepository documentRepository) : ControllerBase
 {
-    private readonly IDocumentValidationService _service = service;
+    private readonly IDocumentValidationService _validationService = validationService;
+    private readonly ITenantStorageFactory _storageFactory = storageFactory;
+    private readonly IDocumentRepository _documentRepository = documentRepository;
+
+    private Guid GetAuthenticatedTenantId()
+    {
+        var tenantIdClaim = User.FindFirst("TenantId");
+        if (tenantIdClaim is null || !Guid.TryParse(tenantIdClaim.Value, out var authenticatedTenantId))
+        {
+            throw new UnauthorizedAccessException("Invalid API Key");
+        }
+        return authenticatedTenantId;
+    }
+
+    /// <summary>
+    /// Lista documentos armazenados do tenant autenticado.
+    /// </summary>
+    [HttpGet]
+    [Produces("application/json")]
+    [ProducesResponseType(
+        typeof(PagedDocumentsResponse),
+        StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> GetAll(
+        [FromQuery] int skip = 0,
+        [FromQuery] int take = 20,
+        CancellationToken cancellationToken = default)
+    {
+        var authenticatedTenantId = GetAuthenticatedTenantId();
+
+        if (take > 100) take = 100;
+
+        var documents = await _documentRepository.GetByTenantAsync(
+            authenticatedTenantId,
+            skip,
+            take,
+            cancellationToken);
+
+        var total = await _documentRepository.CountByTenantAsync(
+            authenticatedTenantId,
+            cancellationToken);
+
+        var response = new PagedDocumentsResponse
+        {
+            Items = documents.Select(d => new DocumentSummaryResponse
+            {
+                Id = d.Id,
+                FileName = d.FileName,
+                ContentType = d.ContentType,
+                SizeBytes = d.SizeBytes,
+                StorageProvider = d.StorageProvider,
+                DetectedDocumentTypeId = d.DetectedDocumentTypeId,
+                Confidence = d.Confidence,
+                Accepted = d.Accepted,
+                Status = d.Status,
+                CreatedAt = d.CreatedAt,
+                ValidatedAt = d.ValidatedAt,
+                MatchedKeywords = d.MatchedKeywords
+            }).ToList(),
+            Total = total,
+            Skip = skip,
+            Take = take
+        };
+
+        return Ok(response);
+    }
+
+    /// <summary>
+    /// Obtém um documento pelo seu identificador.
+    /// </summary>
+    [HttpGet("{id:guid}")]
+    [Produces("application/json")]
+    [ProducesResponseType(
+        typeof(DocumentDetailResponse),
+        StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> GetById(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        var authenticatedTenantId = GetAuthenticatedTenantId();
+
+        var document = await _documentRepository.GetByIdAsync(
+            id,
+            cancellationToken);
+
+        if (document is null || document.TenantId != authenticatedTenantId)
+        {
+            return NotFound();
+        }
+
+        var response = new DocumentDetailResponse
+        {
+            Id = document.Id,
+            FileName = document.FileName,
+            OriginalFileName = document.OriginalFileName,
+            ContentType = document.ContentType,
+            SizeBytes = document.SizeBytes,
+            StoragePath = document.StoragePath,
+            StorageProvider = document.StorageProvider,
+            DetectedDocumentTypeId = document.DetectedDocumentTypeId,
+            Confidence = document.Confidence,
+            Accepted = document.Accepted,
+            Status = document.Status,
+            CreatedAt = document.CreatedAt,
+            ValidatedAt = document.ValidatedAt,
+            MatchedKeywords = document.MatchedKeywords
+        };
+
+        return Ok(response);
+    }
 
     /// <summary>
     /// Valida um documento submetido pelo utilizador.
@@ -31,17 +145,16 @@ public sealed class DocumentsController(
         [FromForm] ValidateDocumentRequest request,
         CancellationToken cancellationToken)
     {
-        // Get tenant ID from authenticated user
-        var tenantIdClaim = User.FindFirst("TenantId");
-        if (tenantIdClaim is null || !Guid.TryParse(tenantIdClaim.Value, out var authenticatedTenantId))
-        {
-            return Unauthorized("Invalid API Key");
-        }
+        var authenticatedTenantId = GetAuthenticatedTenantId();
 
         if (request.File is null || request.File.Length == 0)
         {
             return BadRequest("File is required.");
         }
+
+        var storage = await _storageFactory.GetStorageAsync(
+            authenticatedTenantId,
+            cancellationToken);
 
         byte[] content;
 
@@ -67,8 +180,36 @@ public sealed class DocumentsController(
                 document,
                 request.ExpectedDocumentTypeId);
 
-        var result = await _service.ValidateAsync(
+        var result = await _validationService.ValidateAsync(
             validationRequest,
+            cancellationToken);
+
+        var storageResult = await storage.StoreAsync(
+            document,
+            authenticatedTenantId,
+            cancellationToken);
+
+        var storedDocument = new StoredDocument
+        {
+            Id = document.Id,
+            TenantId = authenticatedTenantId,
+            FileName = document.FileName,
+            OriginalFileName = document.FileName,
+            ContentType = document.ContentType,
+            SizeBytes = storageResult.SizeBytes,
+            StoragePath = storageResult.StoragePath,
+            StorageProvider = storage.ProviderName,
+            DetectedDocumentTypeId = result.Analysis.DocumentTypeId,
+            Confidence = result.Analysis.Confidence,
+            Accepted = result.Accepted,
+            Status = result.Accepted ? "Accepted" : "Rejected",
+            CreatedAt = DateTime.UtcNow,
+            ValidatedAt = DateTime.UtcNow,
+            MatchedKeywords = result.Analysis.MatchedKeywords.ToList()
+        };
+
+        await _documentRepository.AddAsync(
+            storedDocument,
             cancellationToken);
 
         var response = new ValidateDocumentResponse

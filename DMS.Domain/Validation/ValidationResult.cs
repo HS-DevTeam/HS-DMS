@@ -3,12 +3,12 @@ using DMS.Domain.Documents;
 namespace DMS.Domain.Validation;
 
 public sealed class ValidationResult(
-    Guid expectedDocumentTypeId,
+    Guid? expectedDocumentTypeId,
     DocAnalysis analysis,
     bool accepted,
     IReadOnlyCollection<string>? reasons = null)
 {
-    public Guid ExpectedDocumentTypeId { get; } = expectedDocumentTypeId;
+    public Guid? ExpectedDocumentTypeId { get; } = expectedDocumentTypeId;
 
     public DocAnalysis Analysis { get; } = analysis;
 

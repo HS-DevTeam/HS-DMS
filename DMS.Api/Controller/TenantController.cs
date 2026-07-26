@@ -1,5 +1,8 @@
 using DMS.Api.DTOs;
 using DMS.Application.Contracts;
+using DMS.Application.Exceptions;
+using DMS.Application.UseCases.Commands.TenantCommands;
+using DMS.Application.UseCases.Handlers.TenantHandlers;
 using DMS.Domain.Entities;
 using Microsoft.AspNetCore.Mvc;
 
@@ -8,29 +11,38 @@ namespace DMS.Api.Controllers;
 [ApiController]
 [Route("api/tenants")]
 public sealed class TenantsController(
-    ITenantRepository repository) : ControllerBase
+    CreateTenantHandler createHandler,
+    UpdateTenantHandler updateHandler,
+    DeleteTenantHandler deleteHandler,
+    GetTenantHandler getHandler,
+    ListTenantsHandler listHandler) : ControllerBase
 {
-    private readonly ITenantRepository _repository = repository;
+    private readonly CreateTenantHandler _createHandler = createHandler;
+    private readonly UpdateTenantHandler _updateHandler = updateHandler;
+    private readonly DeleteTenantHandler _deleteHandler = deleteHandler;
+    private readonly GetTenantHandler _getHandler = getHandler;
+    private readonly ListTenantsHandler _listHandler = listHandler;
+
+    private Guid GetAuthenticatedTenantId()
+    {
+        var tenantIdClaim = User.FindFirst("TenantId");
+        if (tenantIdClaim is null || !Guid.TryParse(tenantIdClaim.Value, out var authenticatedTenantId))
+        {
+            throw new UnauthorizedAccessException("Invalid API Key");
+        }
+        return authenticatedTenantId;
+    }
 
     [HttpGet]
     public async Task<IActionResult> GetAll(
         CancellationToken cancellationToken)
     {
-        var tenantIdClaim = User.FindFirst("TenantId");
-        if (tenantIdClaim is null || !Guid.TryParse(tenantIdClaim.Value, out var authenticatedTenantId))
-        {
-            return Unauthorized("Invalid API Key");
-        }
+        var authenticatedTenantId = GetAuthenticatedTenantId();
 
-        var tenant =
-            await _repository.GetByIdAsync(
-                authenticatedTenantId,
-                cancellationToken);
-
-        if (tenant is null)
-        {
-            return Ok(Array.Empty<Tenant>());
-        }
+        var query = new GetTenantQuery(authenticatedTenantId);
+        var tenant = await _getHandler.HandleAsync(
+            query,
+            cancellationToken);
 
         return Ok(new[] { tenant });
     }
@@ -40,26 +52,17 @@ public sealed class TenantsController(
         Guid id,
         CancellationToken cancellationToken)
     {
-        var tenantIdClaim = User.FindFirst("TenantId");
-        if (tenantIdClaim is null || !Guid.TryParse(tenantIdClaim.Value, out var authenticatedTenantId))
-        {
-            return Unauthorized("Invalid API Key");
-        }
+        var authenticatedTenantId = GetAuthenticatedTenantId();
 
         if (id != authenticatedTenantId)
         {
             return NotFound();
         }
 
-        var tenant =
-            await _repository.GetByIdAsync(
-                id,
-                cancellationToken);
-
-        if (tenant is null)
-        {
-            return NotFound();
-        }
+        var query = new GetTenantQuery(id);
+        var tenant = await _getHandler.HandleAsync(
+            query,
+            cancellationToken);
 
         return Ok(tenant);
     }
@@ -69,21 +72,13 @@ public sealed class TenantsController(
         [FromBody] CreateTenantRequest request,
         CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(request.Name))
-        {
-            return BadRequest("Name is required.");
-        }
+        var command = new CreateTenantCommand(request.Name);
+        var tenantId = await _createHandler.HandleAsync(
+            command,
+            cancellationToken);
 
-        var tenant = new Tenant
-        {
-            Id = Guid.NewGuid(),
-            Name = request.Name,
-            ApiKey = DMS.Application.Services.ApiKeyGenerator.Generate(),
-            Active = true
-        };
-
-        await _repository.AddAsync(
-            tenant,
+        var tenant = await _getHandler.HandleAsync(
+            new GetTenantQuery(tenantId),
             cancellationToken);
 
         var response = new CreateTenantResponse
@@ -106,32 +101,24 @@ public sealed class TenantsController(
         [FromBody] UpdateTenantRequest request,
         CancellationToken cancellationToken)
     {
-        var tenantIdClaim = User.FindFirst("TenantId");
-        if (tenantIdClaim is null || !Guid.TryParse(tenantIdClaim.Value, out var authenticatedTenantId))
-        {
-            return Unauthorized("Invalid API Key");
-        }
+        var authenticatedTenantId = GetAuthenticatedTenantId();
 
         if (id != authenticatedTenantId)
         {
             return NotFound();
         }
 
-        var tenant =
-            await _repository.GetByIdAsync(
-                id,
-                cancellationToken);
+        var command = new UpdateTenantCommand(
+            id,
+            request.Name,
+            request.Active);
 
-        if (tenant is null)
-        {
-            return NotFound();
-        }
+        await _updateHandler.HandleAsync(
+            command,
+            cancellationToken);
 
-        tenant.Name = request.Name;
-        tenant.Active = request.Active;
-
-        await _repository.UpdateAsync(
-            tenant,
+        var tenant = await _getHandler.HandleAsync(
+            new GetTenantQuery(id),
             cancellationToken);
 
         return Ok(tenant);
@@ -142,29 +129,15 @@ public sealed class TenantsController(
         Guid id,
         CancellationToken cancellationToken)
     {
-        var tenantIdClaim = User.FindFirst("TenantId");
-        if (tenantIdClaim is null || !Guid.TryParse(tenantIdClaim.Value, out var authenticatedTenantId))
-        {
-            return Unauthorized("Invalid API Key");
-        }
+        var authenticatedTenantId = GetAuthenticatedTenantId();
 
         if (id != authenticatedTenantId)
         {
             return NotFound();
         }
 
-        var tenant =
-            await _repository.GetByIdAsync(
-                id,
-                cancellationToken);
-
-        if (tenant is null)
-        {
-            return NotFound();
-        }
-
-        await _repository.DeleteAsync(
-            id,
+        await _deleteHandler.HandleAsync(
+            new DeleteTenantCommand(id),
             cancellationToken);
 
         return NoContent();

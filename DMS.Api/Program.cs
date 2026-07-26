@@ -3,11 +3,16 @@ using DMS.Api.Configs;
 using DMS.Api.Middleware;
 using DMS.Application.Contracts;
 using DMS.Application.Services;
+using DMS.Application.UseCases.Handlers.DocumentTypeHandlers;
+using DMS.Application.UseCases.Handlers.KeywordHandlers;
+using DMS.Application.UseCases.Handlers.TenantHandlers;
 using DMS.Infrastructure.Analysis;
+using DMS.Infrastructure.Factories;
 using DMS.Infrastructure.Persistence;
 using DMS.Infrastructure.Readers;
 using DMS.Infrastructure.Repositories;
 using DMS.Infrastructure.Services;
+using DMS.Infrastructure.Storage;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Swashbuckle.AspNetCore.SwaggerGen;
@@ -25,6 +30,24 @@ builder.Services
         options.JsonSerializerOptions.Converters.Add(
             new JsonStringEnumConverter());
     });
+
+//
+// CORS
+//
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("AllowDashboard", policy =>
+    {
+        policy.WithOrigins(
+                "http://localhost:8080",
+                "http://localhost:5173",
+                "http://localhost:3000",
+                "http://localhost:4173"
+            )
+            .AllowAnyMethod()
+            .AllowAnyHeader();
+    });
+});
 
 //
 // API Versioning
@@ -132,6 +155,23 @@ builder.Services.AddScoped<
     TesseractCliOcrService>();
 
 //
+// Storage
+//
+builder.Services.Configure<StorageOptions>(
+    builder.Configuration.GetSection(StorageOptions.SectionName));
+
+builder.Services.Configure<LocalStorageOptions>(
+    builder.Configuration.GetSection(LocalStorageOptions.SectionName));
+
+builder.Services.Configure<NetworkStorageOptions>(
+    builder.Configuration.GetSection(NetworkStorageOptions.SectionName));
+
+builder.Services.Configure<CloudinaryStorageOptions>(
+    builder.Configuration.GetSection(CloudinaryStorageOptions.SectionName));
+
+builder.Services.AddScoped<ITenantStorageFactory, TenantStorageFactory>();
+
+//
 // Repositories
 //
 builder.Services.AddScoped<
@@ -142,12 +182,46 @@ builder.Services.AddScoped<
     IDocumentTypeRepository,
     DocumentTypeRepository>();
 
+builder.Services.AddScoped<
+    IDocumentRepository,
+    DocumentRepository>();
+
+builder.Services.AddScoped<
+    ITenantStorageConfigRepository,
+    TenantStorageConfigRepository>();
+
 //
 // Readers
 //
 builder.Services.AddScoped<TextDocumentReader>();
 builder.Services.AddScoped<ExcelDocumentReader>();
 builder.Services.AddScoped<PdfDocumentReader>();
+
+//
+// CQRS Handlers - Tenant
+//
+builder.Services.AddScoped<CreateTenantHandler>();
+builder.Services.AddScoped<UpdateTenantHandler>();
+builder.Services.AddScoped<DeleteTenantHandler>();
+builder.Services.AddScoped<GetTenantHandler>();
+builder.Services.AddScoped<ListTenantsHandler>();
+
+//
+// CQRS Handlers - DocumentType
+//
+builder.Services.AddScoped<CreateDocumentTypeHandler>();
+builder.Services.AddScoped<UpdateDocumentTypeHandler>();
+builder.Services.AddScoped<DeleteDocumentTypeHandler>();
+builder.Services.AddScoped<GetDocumentTypeHandler>();
+builder.Services.AddScoped<ListDocumentTypesHandler>();
+
+//
+// CQRS Handlers - Keywords
+//
+builder.Services.AddScoped<AddKeywordHandler>();
+builder.Services.AddScoped<UpdateKeywordHandler>();
+builder.Services.AddScoped<RemoveKeywordHandler>();
+builder.Services.AddScoped<GetKeywordsHandler>();
 
 var app = builder.Build();
 
@@ -179,6 +253,8 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+
+app.UseCors("AllowDashboard");
 
 app.MapControllers();
 

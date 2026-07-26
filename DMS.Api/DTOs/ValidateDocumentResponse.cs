@@ -8,7 +8,7 @@ public sealed class ValidateDocumentResponse
     /// <summary>
     /// Identificador do tipo documental esperado.
     /// </summary>
-    public Guid ExpectedDocumentTypeId { get; init; }
+    public Guid? ExpectedDocumentTypeId { get; init; }
 
     /// <summary>
     /// Nome do tipo documental esperado.
