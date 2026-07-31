@@ -3,6 +3,7 @@ using DMS.Api.Configs;
 using DMS.Api.Middleware;
 using DMS.Application.Contracts;
 using DMS.Application.Services;
+using DMS.Application.UseCases.Handlers.TenantStorageConfigHandlers;
 using DMS.Application.UseCases.Handlers.DocumentTypeHandlers;
 using DMS.Application.UseCases.Handlers.KeywordHandlers;
 using DMS.Application.UseCases.Handlers.TenantHandlers;
@@ -223,7 +224,31 @@ builder.Services.AddScoped<UpdateKeywordHandler>();
 builder.Services.AddScoped<RemoveKeywordHandler>();
 builder.Services.AddScoped<GetKeywordsHandler>();
 
+//
+// CQRS Handlers - TenantStorageConfig
+//
+builder.Services.AddScoped<CreateTenantStorageConfigHandler>();
+builder.Services.AddScoped<UpdateTenantStorageConfigHandler>();
+builder.Services.AddScoped<DeleteTenantStorageConfigHandler>();
+builder.Services.AddScoped<GetTenantStorageConfigHandler>();
+builder.Services.AddScoped<GetActiveStorageConfigByTenantHandler>();
+builder.Services.AddScoped<ListStorageConfigsByTenantHandler>();
+
 var app = builder.Build();
+
+//
+// Auto-migrate database on startup
+//
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<DmsDbContext>();
+    db.Database.Migrate();
+}
+
+//
+// CORS (must be first to handle preflight before any auth middleware)
+//
+app.UseCors("AllowDashboard");
 
 //
 // Middleware
@@ -253,8 +278,6 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
-
-app.UseCors("AllowDashboard");
 
 app.MapControllers();
 

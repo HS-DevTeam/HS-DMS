@@ -12,6 +12,10 @@ public interface ITenantStorageConfigRepository
         Guid id,
         CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyCollection<TenantStorageConfig>> GetAllByTenantAsync(
+        Guid tenantId,
+        CancellationToken cancellationToken = default);
+
     Task AddAsync(
         TenantStorageConfig config,
         CancellationToken cancellationToken = default);

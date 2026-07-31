@@ -30,6 +30,17 @@ public sealed class TenantStorageConfigRepository(
                 cancellationToken);
     }
 
+    public async Task<IReadOnlyCollection<TenantStorageConfig>> GetAllByTenantAsync(
+        Guid tenantId,
+        CancellationToken cancellationToken = default)
+    {
+        return await _context.TenantStorageConfigs
+            .Where(x => x.TenantId == tenantId)
+            .OrderByDescending(x => x.IsActive)
+            .ThenByDescending(x => x.CreatedAt)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task AddAsync(
         TenantStorageConfig config,
         CancellationToken cancellationToken = default)
