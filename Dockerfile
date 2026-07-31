@@ -22,6 +22,11 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 
 WORKDIR /app
 
+# Instalar Tesseract OCR (português) para o pipeline de validação
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-por && \
+    rm -rf /var/lib/apt/lists/*
+
 # Copiar publish
 COPY --from=build /app/publish .
 
