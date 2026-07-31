@@ -29,6 +29,7 @@ Thumbs.db
 DMS.Test/TesseractOcrServiceTests.cs
 
 # Runtime data
+DMS.Api/dms.db
 DMS.Api/dms.db-shm
 DMS.Api/dms.db-wal
 DMS.Api/Documentos/
