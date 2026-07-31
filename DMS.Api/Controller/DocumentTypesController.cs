@@ -97,7 +97,7 @@ public sealed class DocumentTypesController(
         return CreatedAtAction(
             nameof(GetById),
             new { id },
-            new { id, request.Name, request.MinimumConfidence });
+            new { id, name = request.Name, minimumConfidence = request.MinimumConfidence, tenantId = authenticatedTenantId });
     }
 
     [HttpPut("{id:guid}")]
